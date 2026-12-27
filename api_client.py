@@ -79,7 +79,11 @@ class APIClient:
     def _request_with_retry(self, method: str, url: str, payload: Dict[str, Any], timeout: float) -> Dict[str, Any]:
         # Wrap the raw request with the retry decorator using this instance's config
         wrapper = retry_with_backoff(self.retry_config)(self._raw_request)
-        return wrapper(method, url, payload, timeout)
+        try:
+            return wrapper(method, url, payload, timeout)
+        except requests.exceptions.RequestException as e:
+            logger.error("API request failed after retry handling: %s", e)
+            raise NetworkError("API request failed", original_error=e)
 
     def post(self, url: str, payload: Dict[str, Any], timeout: float = 10.0) -> Dict[str, Any]:
         return self._request_with_retry("post", url, payload, timeout)

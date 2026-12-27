@@ -481,6 +481,8 @@ class ResponseValidator:
         """
         validate_api_response(data)
         result = extract_result(data)
+        if not isinstance(result, dict):
+            return validate_user_result(result)
         # User response can be a chat with type='private' or a user object
         if "type" in result and result.get("type") == "private":
             return validate_chat_result(result)
