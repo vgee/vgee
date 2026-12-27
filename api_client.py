@@ -29,10 +29,15 @@ class APIClient:
         session: requests.Session instance
     """
 
-    def __init__(self, token: Optional[str] = None, retry_config: Optional[RetryConfig] = None) -> None:
+    def __init__(
+        self,
+        token: Optional[str] = None,
+        retry_config: Optional[RetryConfig] = None,
+        session: Optional[requests.Session] = None,
+    ) -> None:
         self.token = token
         self.retry_config = retry_config or RetryConfig()
-        self.session = requests.Session()
+        self.session = session or requests.Session()
         # Ensure headers exist and are dict-like
         if not hasattr(self.session, "headers") or self.session.headers is None:
             self.session.headers = {}
@@ -61,11 +66,11 @@ class APIClient:
             # Validate structure and raise APIError on invalid/error responses
             validate_api_response(data)
             return data
-        except requests.exceptions.RequestException as e:
-            logger.error(f"Network error during API request: {e}")
-            raise NetworkError("API request failed", original_error=e)
         except APIError:
             # Re-raise APIError as-is
+            raise
+        except requests.exceptions.RequestException:
+            # Let retry_with_backoff handle retryable HTTP/network exceptions.
             raise
         except Exception as e:
             logger.exception("Unexpected error during API request")

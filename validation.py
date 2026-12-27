@@ -102,7 +102,7 @@ def validate_chat_id_value(chat_id: int) -> None:
         >>> validate_chat_id_value(123456789)
         >>> validate_chat_id_value(-1001234567890)  # Group/channel
     """
-    if not isinstance(chat_id, int):
+    if isinstance(chat_id, bool) or not isinstance(chat_id, int):
         raise ValidationError("Chat ID must be an integer", field="chat_id")
     if chat_id == 0:
         raise ValidationError("Chat ID cannot be zero", field="chat_id")

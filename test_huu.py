@@ -133,6 +133,13 @@ class TestBot(unittest.TestCase):
         mock_session = MagicMock()
         mock_response = MagicMock()
         mock_response.raise_for_status.return_value = None
+        mock_response.json.return_value = {
+            "ok": True,
+            "result": {
+                "message_id": 1,
+                "date": 1234567890,
+            },
+        }
         mock_session.post.return_value = mock_response
         mock_session_cls.return_value = mock_session
 
