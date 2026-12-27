@@ -24,7 +24,7 @@ class TestBot(unittest.TestCase):
 
     def test_invalid_token(self):
         with self.assertRaises(ValueError):
-            Bot(token=None, default=123)
+            Bot(token=None, default=123, allow_interactive=False)
 
     def test_multiple_defaults(self):
         defaults = [111, 222, 333]

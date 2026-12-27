@@ -93,7 +93,7 @@ class Bot:
         self,
         token: typing.Optional[str] = None,
         default: typing.Optional[typing.Union[int, object, str]] = None,
-        allow_interactive: bool = True,
+        allow_interactive: bool = False,
         retry_config: typing.Optional[RetryConfig] = None,
         **kwargs: object
     ) -> None:
@@ -108,7 +108,11 @@ class Bot:
         self.allow_interactive = allow_interactive
         self.retry_config = retry_config or DEFAULT_RETRY_CONFIG
         # Create API client responsible for HTTP and response validation
-        self.api_client = APIClient(self.token, retry_config=self.retry_config)
+        self.api_client = APIClient(
+            self.token,
+            retry_config=self.retry_config,
+            session=_initialize_session(),
+        )
         # Keep a compatibility attribute for older code/tests
         self.session = self.api_client.session
 
@@ -176,6 +180,8 @@ class Bot:
         actual = chat_id if chat_id is not None and str(chat_id).strip() != "" else self.default
         if actual is None:
             raise ValidationError("Chat ID must be provided either as argument or as Bot.default", field="chat_id")
+        if isinstance(actual, (bool, float)):
+            raise ValidationError("Chat ID must be a number", field="chat_id")
         try:
             chat_int = int(actual)
         except (TypeError, ValueError):
@@ -222,6 +228,8 @@ class Bot:
         actual = chat_id if chat_id is not None and str(chat_id).strip() != "" else self.default
         if actual is None:
             raise ValidationError("Chat ID must be provided either as argument or as Bot.default", field="chat_id")
+        if isinstance(actual, (bool, float)):
+            raise ValidationError("Chat ID must be a number", field="chat_id")
         try:
             chat_int = int(actual)
         except (TypeError, ValueError):
@@ -265,14 +273,33 @@ class Bot:
             >>> print(f"Is bot: {user_info['is_bot']}")
         """
         validate_timeout(timeout)
-        
-        try:
+
+        if isinstance(user_id, bool):
+            raise ValidationError("User ID must be a positive integer", field="user_id")
+        if isinstance(user_id, int):
+            user_int = user_id
+        elif isinstance(user_id, str) and user_id.isdigit():
             user_int = int(user_id)
-        except (TypeError, ValueError):
+        else:
             raise ValidationError("User ID must be a number", field="user_id")
+        if user_int <= 0:
+            raise ValidationError("User ID must be positive", field="user_id")
         validate_chat_id_value(user_int)
 
-        return self.get_chat(user_int, timeout=timeout)
+        url = f"https://api.telegram.org/bot{self.token}/getChat"
+        payload: dict[str, int] = {"chat_id": user_int}
+        try:
+            data = self._make_api_call(url, payload, timeout, method="get")
+            result = extract_result(data)
+            ResponseValidator.validate_get_user_response({"ok": True, "result": result})
+            logging.info("Информация о пользователе %s получена", user_int)
+            return result
+        except requests.exceptions.RequestException as e:
+            logging.error("Ошибка при получении информации о пользователе %s: %s", user_int, e)
+            raise NetworkError(
+                f"Failed to retrieve user information for {user_int}",
+                original_error=e,
+            )
 
     def get_updates(
         self,
@@ -351,6 +378,8 @@ def _initialize_session() -> requests.Session:
 def _validate_default(default: typing.Optional[typing.Union[int, object, str]]) -> typing.Optional[int]:
     if default is None:
         return None
+    if isinstance(default, bool):
+        raise ValueError("default must be an int, a digit string, or an object with an integer 'id' attribute")
     # Если это уже int
     if isinstance(default, int):
         return default

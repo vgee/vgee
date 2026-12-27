@@ -13,7 +13,7 @@ class BotError(Exception):
     pass
 
 
-class ValidationError(BotError):
+class ValidationError(BotError, ValueError):
     """Raised when input validation fails.
 
     This exception is raised when bot parameters (token, chat_id, text, timeout)
