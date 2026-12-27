@@ -3,6 +3,7 @@ from unittest.mock import patch, MagicMock
 import huu
 import requests # type: ignore
 from exceptions import ValidationError, APIError, NetworkError
+from api_client import APIClient
 from validators import validate_token, validate_text, validate_chat_id_value, validate_timeout
 from retry import RetryConfig, retry_with_backoff
 from response_validators import (
@@ -234,6 +235,21 @@ class TestBot(unittest.TestCase):
         
         with self.assertRaises(NetworkError):
             bot.get_chat(123)
+
+    def test_api_client_normalizes_non_retryable_http_error(self):
+        mock_session = MagicMock()
+        response = MagicMock()
+        response.raise_for_status.side_effect = requests.exceptions.HTTPError("Bad request")
+        mock_session.get.return_value = response
+        client = APIClient(
+            retry_config=RetryConfig(max_attempts=1),
+            session=mock_session,
+        )
+
+        with self.assertRaises(NetworkError) as context:
+            client.get("https://api.example.test", {})
+
+        self.assertIsInstance(context.exception.original_error, requests.exceptions.HTTPError)
 
     @patch('huu.requests.Session')
     def test_close(self, mock_session_cls):
@@ -629,6 +645,10 @@ class TestResponseValidation(unittest.TestCase):
         validated = ResponseValidator.validate_get_user_response(data)
         self.assertEqual(validated["id"], 789)
         self.assertEqual(validated["type"], "private")
+
+    def test_response_validator_get_user_rejects_non_object_result(self):
+        with self.assertRaises(APIError):
+            ResponseValidator.validate_get_user_response({"ok": True, "result": None})
 
 
 if __name__ == '__main__':
